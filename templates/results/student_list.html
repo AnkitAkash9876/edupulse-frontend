@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Students - Result Dashboard{% endblock %}
+
+{% block content %}
+<div class="flex items-center" style="justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px;">
+  <div>
+    <h1 class="section-title" style="margin-bottom:4px;">Students</h1>
+    <p class="text-muted text-sm">{{ students|length }} student(s) found</p>
+  </div>
+  <a href="{% url 'results:export' %}" class="btn btn-success">Export CSV</a>
+</div>
+
+<form method="GET" class="card mb-2" style="padding:16px;">
+  <div class="flex gap-2" style="flex-wrap:wrap;align-items:flex-end;">
+    <div class="form-group" style="flex:1;min-width:180px;">
+      <label class="form-label">Search</label>
+      <input type="text" name="q" class="form-control" placeholder="Name or roll number..." value="{{ search }}" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">Semester</label>
+      <select name="semester" class="form-control">
+        <option value="">All</option>
+        {% for i in "12345678" %}<option value="{{ i }}" {% if selected_semester == i %}selected{% endif %}>Sem {{ i }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Department</label>
+      <select name="department" class="form-control">
+        <option value="">All</option>
+        {% for dept in departments %}<option value="{{ dept.id }}" {% if selected_dept == dept.id|stringformat:"s" %}selected{% endif %}>{{ dept.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Batch</label>
+      <select name="batch" class="form-control">
+        <option value="">All</option>
+        {% for batch in batches %}<option value="{{ batch.id }}" {% if selected_batch == batch.id|stringformat:"s" %}selected{% endif %}>{{ batch }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="{% url 'results:student_list' %}" class="btn">Clear</a>
+  </div>
+</form>
+
+<div class="table-card">
+  <table>
+    <thead>
+      <tr>
+        <th>Student</th>
+        <th>Roll no.</th>
+        <th>Department</th>
+        <th>Batch</th>
+        <th>Semester</th>
+        <th>Average</th>
+        <th>Grade</th>
+        <th>Status</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for student in students %}
+      <tr>
+        <td>
+          <div class="flex items-center gap-2">
+            <div class="avatar" style="width:28px;height:28px;font-size:10px;">{{ student.initials }}</div>
+            {{ student.name }}
+          </div>
+        </td>
+        <td class="text-muted">{{ student.roll_number }}</td>
+        <td class="text-muted">{{ student.batch.department.name }}</td>
+        <td class="text-muted">{{ student.batch.name }}</td>
+        <td class="text-muted">{{ student.semester }}</td>
+        <td style="font-weight:500;">{{ student.average_score }}%</td>
+        <td><span class="pill pill-{{ student.letter_grade|lower|cut:'+' }}">{{ student.letter_grade }}</span></td>
+        <td>
+          {% if student.passed %}<span class="pill pill-pass">Pass</span>{% else %}<span class="pill pill-fail">Fail</span>{% endif %}
+        </td>
+        <td><a href="{% url 'results:student_detail' student.pk %}" class="view-link">View -></a></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="9" class="empty-state">No students match your filters.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - Result Analysis{% endblock %}
+
+{% block content %}
+<div class="flex items-center" style="justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px;">
+  <div>
+    <h1 style="font-size:20px;font-weight:500;color:#f1f5f9;">Class performance overview</h1>
+    <p class="text-muted text-sm" style="margin-top:3px;">Academic year 2024-25 - Mid-term results</p>
+  </div>
+  <div class="flex gap-2" style="flex-wrap:wrap;">
+    {% if request.user.profile.role == 'admin' %}
+    <a href="{% url 'results:upload' %}" class="btn btn-primary">Upload results</a>
+    {% endif %}
+    <a href="{% url 'results:export' %}{% if selected_semester %}?semester={{ selected_semester }}{% endif %}" class="btn btn-success">Export CSV</a>
+  </div>
+</div>
+
+<form method="GET" style="margin-bottom:20px;">
+  <div class="flex gap-2" style="flex-wrap:wrap;align-items:center;">
+    <select name="semester" class="form-control" style="width:auto;" onchange="this.form.submit()">
+      <option value="">All semesters</option>
+      {% for i in "12345678" %}
+      <option value="{{ i }}" {% if selected_semester == i %}selected{% endif %}>Semester {{ i }}</option>
+      {% endfor %}
+    </select>
+    <select name="department" class="form-control" style="width:auto;" onchange="this.form.submit()">
+      <option value="">All departments</option>
+      {% for dept in departments %}
+      <option value="{{ dept.id }}" {% if selected_dept == dept.id|stringformat:"s" %}selected{% endif %}>{{ dept.name }}</option>
+      {% endfor %}
+    </select>
+    <select name="batch" class="form-control" style="width:auto;" onchange="this.form.submit()">
+      <option value="">All batches</option>
+      {% for batch in batches %}
+      <option value="{{ batch.id }}" {% if selected_batch == batch.id|stringformat:"s" %}selected{% endif %}>{{ batch }}</option>
+      {% endfor %}
+    </select>
+    <input type="hidden" name="filter" value="{{ filter_by }}"/>
+    {% if selected_semester or selected_batch or selected_dept %}
+    <a href="{% url 'dashboard:home' %}" class="btn">Clear filters</a>
+    {% endif %}
+  </div>
+</form>
+
+<div class="metrics">
+  <div class="metric">
+    <div class="metric-label">Total students</div>
+    <div class="metric-value">{{ total }}</div>
+    <div class="metric-sub">enrolled</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Class average</div>
+    <div class="metric-value">{{ class_avg }}%</div>
+    <div class="metric-sub c-green">all subjects combined</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Pass rate</div>
+    <div class="metric-value">{{ pass_rate }}%</div>
+    <div class="metric-sub c-green">{{ pass_count }} of {{ total }} passed</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Needs attention</div>
+    <div class="metric-value">{{ fail_count }}</div>
+    <div class="metric-sub c-red">below 50%</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Score distribution</div>
+    <div style="position:relative;width:100%;height:200px;">
+      <canvas id="distChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Grade breakdown</div>
+    {% for grade, count in grade_counts.items %}
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+      <span style="font-size:12px;color:#94a3b8;width:24px;text-align:right;">{{ grade }}</span>
+      <div style="flex:1;background:#0f1117;border-radius:4px;height:8px;overflow:hidden;">
+        <div style="height:8px;border-radius:4px;width:{% if total %}{% widthratio count total 100 %}%{% else %}0%{% endif %};background:{% if grade == 'A+' or grade == 'A' %}#4ade80{% elif grade == 'B' %}#7dd3fc{% elif grade == 'C' %}#a78bfa{% elif grade == 'D' %}#fbbf24{% else %}#f87171{% endif %};"></div>
+      </div>
+      <span style="font-size:12px;color:#64748b;width:28px;text-align:right;">{{ count }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Subject-wise average</div>
+    {% for subj in subject_avgs %}
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:0.5px solid #2a2f3e;">
+      <span style="font-size:13px;">{{ subj.name }}</span>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="width:80px;background:#0f1117;border-radius:3px;height:5px;overflow:hidden;">
+          <div style="height:5px;border-radius:3px;width:{{ subj.avg }}%;background:{% if subj.avg >= 75 %}#4ade80{% elif subj.avg >= 60 %}#7dd3fc{% else %}#fbbf24{% endif %};"></div>
+        </div>
+        <span style="font-size:13px;font-weight:500;min-width:38px;text-align:right;color:{% if subj.avg >= 75 %}#4ade80{% elif subj.avg >= 60 %}#7dd3fc{% else %}#fbbf24{% endif %};">{{ subj.avg }}%</span>
+      </div>
+    </div>
+    {% empty %}
+    <p class="text-muted text-sm">No subject data available.</p>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <div class="card-title">Top performers</div>
+    {% for student in top_students %}
+    <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:0.5px solid #2a2f3e;">
+      <span style="font-size:11px;color:#64748b;width:18px;">{{ forloop.counter }}</span>
+      <div class="avatar">{{ student.initials }}</div>
+      <a href="{% url 'results:student_detail' student.pk %}" style="flex:1;font-size:13px;color:#e2e8f0;">{{ student.name }}</a>
+      <span style="font-size:13px;font-weight:500;">{{ student.average_score }}%</span>
+      <span class="pill pill-{{ student.letter_grade|lower|cut:'+' }}">{{ student.letter_grade }}</span>
+    </div>
+    {% empty %}
+    <p class="text-muted text-sm">No students yet. Upload results or run seed_data.</p>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="table-card">
+  <div class="table-header">
+    <span class="table-header-title">All students</span>
+    <div class="flex gap-2" style="flex-wrap:wrap;">
+      <a href="?filter=all&semester={{ selected_semester }}&batch={{ selected_batch }}&department={{ selected_dept }}" class="filter-btn {% if filter_by == 'all' %}active{% endif %}">All ({{ total }})</a>
+      <a href="?filter=pass&semester={{ selected_semester }}&batch={{ selected_batch }}&department={{ selected_dept }}" class="filter-btn {% if filter_by == 'pass' %}active{% endif %}">Passed ({{ pass_count }})</a>
+      <a href="?filter=fail&semester={{ selected_semester }}&batch={{ selected_batch }}&department={{ selected_dept }}" class="filter-btn {% if filter_by == 'fail' %}active{% endif %}">Attention ({{ fail_count }})</a>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Student</th>
+        <th>Roll no.</th>
+        <th>Batch</th>
+        <th>Semester</th>
+        <th>Average</th>
+        <th>Grade</th>
+        <th>Status</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for student in display_students %}
+      <tr>
+        <td>
+          <div class="flex items-center gap-2">
+            <div class="avatar" style="width:28px;height:28px;font-size:10px;">{{ student.initials }}</div>
+            {{ student.name }}
+          </div>
+        </td>
+        <td class="text-muted">{{ student.roll_number }}</td>
+        <td class="text-muted">{{ student.batch.name }}</td>
+        <td class="text-muted">Sem {{ student.semester }}</td>
+        <td style="font-weight:500;">{{ student.average_score }}%</td>
+        <td><span class="pill pill-{{ student.letter_grade|lower|cut:'+' }}">{{ student.letter_grade }}</span></td>
+        <td>
+          {% if student.passed %}<span class="pill pill-pass">Pass</span>{% else %}<span class="pill pill-fail">Fail</span>{% endif %}
+        </td>
+        <td><a href="{% url 'results:student_detail' student.pk %}" class="view-link">View -></a></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="8" class="empty-state">No students found. Run <code>python manage.py seed_data</code> to load sample data.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if subject_avgs %}
+<div class="card mt-2">
+  <div class="card-title">Subject performance chart</div>
+  <div style="position:relative;width:100%;height:220px;">
+    <canvas id="subjChart"></canvas>
+  </div>
+</div>
+{% endif %}
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+  new Chart(document.getElementById('distChart'), {
+    type: 'bar',
+    data: {
+      labels: ['0-10', '11-20', '21-30', '31-40', '41-50', '51-60', '61-70', '71-80', '81-90', '91-100'],
+      datasets: [{
+        label: 'Students',
+        data: {{ score_buckets_json|safe }},
+        backgroundColor: '#378ADD',
+        borderRadius: 4,
+        borderSkipped: false
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: {
+          ticks: { color: '#64748b', font: { size: 10 }, maxRotation: 0, autoSkip: false },
+          grid: { color: '#1e2535' }
+        },
+        y: {
+          ticks: { color: '#64748b', font: { size: 10 }, stepSize: 1 },
+          grid: { color: '#1e2535' },
+          beginAtZero: true
+        }
+      }
+    }
+  });
+
+  {% if subject_avgs %}
+  new Chart(document.getElementById('subjChart'), {
+    type: 'bar',
+    data: {
+      labels: {{ subject_labels_json|safe }},
+      datasets: [{
+        label: 'Average %',
+        data: {{ subject_data_json|safe }},
+        backgroundColor: '#5DCAA5',
+        borderRadius: 6,
+        borderSkipped: false
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: {
+          ticks: { color: '#64748b', font: { size: 11 } },
+          grid: { color: '#1e2535' }
+        },
+        y: {
+          min: 0,
+          max: 100,
+          ticks: { color: '#64748b', font: { size: 11 } },
+          grid: { color: '#1e2535' }
+        }
+      }
+    }
+  });
+  {% endif %}
+</script>
+{% endblock %}

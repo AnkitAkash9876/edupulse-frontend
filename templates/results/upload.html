@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Upload Results - Dashboard{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:24px;">
+  <h1 class="section-title" style="margin-bottom:4px;">Upload results</h1>
+  <p class="text-muted text-sm">Upload a CSV, Excel, PDF, or Word file with student result data</p>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Upload file</div>
+    <form method="POST" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="form-group mb-2">
+        <label class="form-label">Result file (CSV, Excel, PDF, DOCX, or DOC)</label>
+        <input type="file" name="file" class="form-control" accept=".csv,.xlsx,.xls,.pdf,.docx,.doc" required />
+      </div>
+      <div class="form-group mb-2">
+        <label class="form-label">Exam type</label>
+        <select name="exam_type" class="form-control">
+          <option value="Mid-term">Mid-term</option>
+          <option value="Final">Final</option>
+          <option value="Internal">Internal</option>
+          <option value="Practical">Practical</option>
+        </select>
+      </div>
+      <div class="form-group mb-2">
+        <label class="form-label">Semester</label>
+        <select name="semester" class="form-control">
+          {% for i in "12345678" %}<option value="{{ i }}">Semester {{ i }}</option>{% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:8px;">Upload &amp; process</button>
+    </form>
+
+    {% if errors %}
+    <div style="margin-top:16px;">
+      <p style="font-size:12px;color:#fbbf24;margin-bottom:8px;">{{ errors|length }} row(s) had issues:</p>
+      {% for e in errors %}
+      <div style="font-size:12px;color:#f87171;padding:4px 0;border-bottom:0.5px solid #2a2f3e;">{{ e }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-title">Clear old data</div>
+    <p class="text-sm text-muted" style="margin-bottom:14px;">Use this when you want to reset old uploads before importing a fresh dataset.</p>
+    <form method="POST" action="{% url 'results:clear' %}" style="margin-bottom:20px;">
+      {% csrf_token %}
+      <div class="form-group mb-2">
+        <label class="form-label">What do you want to clear?</label>
+        <select name="clear_scope" class="form-control">
+          <option value="logs">Upload history only</option>
+          <option value="results">All result records only</option>
+          <option value="all">Everything uploaded: results, students, subjects, batches, departments, and logs</option>
+        </select>
+      </div>
+      <button
+        type="submit"
+        class="btn"
+        style="width:100%;justify-content:center;margin-top:8px;background:#7f1d1d;border-color:#991b1b;color:#fecaca;"
+        onclick="return confirm('This will permanently remove selected records. Continue?');">
+        Clear selected data
+      </button>
+    </form>
+
+    <div class="card-title">Required file format</div>
+    <p class="text-sm text-muted" style="margin-bottom:14px;">Your file must include these exact column headers:</p>
+    <div style="background:#0f1117;border-radius:8px;padding:14px;font-family:monospace;font-size:12px;color:#94a3b8;margin-bottom:16px;overflow-x:auto;">
+      roll_number, student_name, subject_code, marks, max_marks<br />
+      CS001, Aanya Sharma, CS101, 94, 100<br />
+      CS001, Aanya Sharma, CS102, 92, 100<br />
+      CS002, Rohan Kapoor, CS101, 88, 100
+    </div>
+    <p class="text-sm text-muted" style="margin-bottom:8px;">Notes:</p>
+    <ul style="font-size:12px;color:#64748b;padding-left:16px;line-height:1.8;">
+      <li>CSV, Excel, PDF, DOCX, and text-based DOC files are supported</li>
+      <li>PDF and Word files should contain a table or delimited text using the same headers</li>
+      <li><code>roll_number</code> and <code>subject_code</code> are required</li>
+      <li>If student doesn't exist, they'll be auto-created</li>
+      <li>If subject doesn't exist, it'll be auto-created</li>
+      <li><code>max_marks</code> defaults to 100 if omitted</li>
+      <li>Duplicate rows are updated, not duplicated</li>
+    </ul>
+
+    <div style="margin-top:20px;">
+      <div class="card-title">Sample template download</div>
+      <a href="data:text/csv;charset=utf-8,roll_number%2Cstudent_name%2Csubject_code%2Cmarks%2Cmax_marks%0ACS001%2CAanya%20Sharma%2CCS101%2C94%2C100%0ACS001%2CAanya%20Sharma%2CCS102%2C92%2C100"
+         download="result_template.csv"
+         class="btn btn-primary" style="display:inline-flex;">
+        Download sample CSV
+      </a>
+    </div>
+  </div>
+</div>
+
+{% if logs %}
+<div class="table-card mt-2">
+  <div class="table-header"><span class="table-header-title">Upload history</span></div>
+  <table>
+    <thead>
+      <tr>
+        <th>File name</th>
+        <th>Uploaded by</th>
+        <th>Date</th>
+        <th>Records added</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for log in logs %}
+      <tr>
+        <td>{{ log.file_name }}</td>
+        <td class="text-muted">{{ log.uploaded_by }}</td>
+        <td class="text-muted">{{ log.uploaded_at|date:"d M Y, H:i" }}</td>
+        <td style="font-weight:500;">{{ log.rows_added }}</td>
+        <td>
+          {% if log.status == 'success' %}<span class="pill pill-pass">Success</span>
+          {% elif log.status == 'partial' %}<span class="pill pill-d">Partial</span>
+          {% else %}<span class="pill pill-fail">Failed</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

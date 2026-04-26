@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Login - Result Dashboard{% endblock %}
+{% block body_class %}auth-layout{% endblock %}
+
+{% block layout %}
+<div class="auth-shell">
+  {% if messages %}
+  <div class="messages">
+    {% for message in messages %}
+    <div class="msg msg-{{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="auth-card">
+    <div class="auth-brand">
+      <span class="dot"></span>
+      <span class="auth-brand-name">Score Sense AI</span>
+    </div>
+    <h2 class="auth-title">Welcome back</h2>
+    <p class="auth-subtitle">Sign in to your account</p>
+
+    <form method="POST">
+      {% csrf_token %}
+      <div class="form-group mb-2">
+        <label class="form-label">Username</label>
+        <input class="form-control" type="text" name="username" placeholder="Enter username" autofocus required />
+      </div>
+      <div class="form-group mb-2">
+        <label class="form-label">Password</label>
+        <input class="form-control" type="password" name="password" placeholder="Enter password" required />
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;">Sign in</button>
+    </form>
+
+    <div class="auth-footer-link">
+      Don't have an account? <a href="{% url 'accounts:register' %}">Register</a>
+    </div>
+
+    <div class="auth-demo-box">
+      <strong>Demo credentials</strong>
+      <div class="auth-demo-cred">Admin: <code>admin_user</code> / <code>admin123</code></div>
+      <div class="auth-demo-cred">Faculty: <code>faculty_user</code> / <code>faculty123</code></div>
+      <div class="auth-demo-cred">HOD: <code>hod_user</code> / <code>hod123</code></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
